@@ -75,10 +75,12 @@ def send_message(
     student_message = memory.add_message(student_id, "student", text)
     if student_message["text"] != text:
         raise RuntimeError("message was not stored in full")
+    roleplay_at = memory.step_marker(student_id, "roleplay") or ""
     priors = [
         item
         for item in memory.search(student_id, text, k=6)
         if item["id"] != student_message["id"]
+        and (not roleplay_at or item["created_at"] >= roleplay_at)
     ]
     passages = [
         item
@@ -117,7 +119,12 @@ def list_reviews(store: TutorMemory = None) -> dict:
     for student in memory.students():
         if student["lesson_step"] != "report":
             continue
-        quotes = [item["text"] for item in student["messages"] if item["role"] == "student"]
+        marker = memory.step_marker(student["student_id"], "roleplay") or ""
+        quotes = [
+            item["text"]
+            for item in student["messages"]
+            if item["role"] == "student" and (not marker or item["created_at"] >= marker)
+        ]
         review = student["review"] or {"status": "waiting"}
         rows.append(
             {
@@ -179,6 +186,7 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
             patient,
             report,
             memory.step_marker(student_id, "roleplay") or "",
+            memory,
         ),
         "messages": messages,
         "continue_allowed": continue_allowed,
@@ -205,7 +213,15 @@ def _spoke_in_roleplay(memory: TutorMemory, student_id: str) -> bool:
     )
 
 
-def _timeline(messages: list, index: int, patient, report, roleplay_at: str = "") -> list:
+def _video(memory: TutorMemory, record_id: str, step_id: str, title: str) -> dict:
+    passage = memory.course_record(record_id)
+    item = {"type": "video", "id": step_id, "title": title}
+    if passage and passage.get("text"):
+        item["text"] = passage["text"]
+    return item
+
+
+def _timeline(messages: list, index: int, patient, report, roleplay_at: str = "", memory: TutorMemory = None) -> list:
     if roleplay_at:
         earlier = [item for item in messages if item["created_at"] < roleplay_at]
         later = [item for item in messages if item["created_at"] >= roleplay_at]
@@ -213,9 +229,9 @@ def _timeline(messages: list, index: int, patient, report, roleplay_at: str = ""
         earlier, later = messages, []
     items = [{"type": "message", "message": item} for item in earlier]
     if index >= _STEP_IDS.index("presentation"):
-        items.append({"type": "video", "id": "presentation", "title": PRESENTATION_TITLE})
+        items.append(_video(memory, "quaderi", "presentation", PRESENTATION_TITLE))
     if index >= _STEP_IDS.index("course"):
-        items.append({"type": "video", "id": "course", "title": COURSE_VIDEO_TITLE})
+        items.append(_video(memory, "ne-pas-conclure", "course", COURSE_VIDEO_TITLE))
     if patient and index >= _STEP_IDS.index("roleplay"):
         items.append({"type": "patient", "text": patient["text"]})
     items.extend({"type": "message", "message": item} for item in later)

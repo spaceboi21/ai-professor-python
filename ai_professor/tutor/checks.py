@@ -12,6 +12,7 @@ from ai_professor.tutor.service import (
     continue_lesson,
     decide_review,
     history_payload,
+    list_reviews,
     path_payload,
     send_message,
 )
@@ -66,6 +67,9 @@ def main() -> None:
         check(walked["current_step"] == "presentation", "server did not own the next step")
         titles = [item.get("title") for item in walked["timeline"] if item["type"] == "video"]
         check(titles == ["Présentation, Pr Quaderi"], "presentation video missing")
+        shown = next(item.get("text", "") for item in walked["timeline"] if item["type"] == "video")
+        check("Quaderi" in shown, "presentation has no course text")
+        check(shown not in " ".join(item["text"] for item in store.list_messages("student-c")), "course text entered student memory")
         walked = continue_lesson("student-c", "Camille", store=store)
         check(walked["current_step"] == "course", "course video step missing")
         walked = continue_lesson("student-c", "Camille", store=store)
@@ -78,6 +82,9 @@ def main() -> None:
         send_message("student-c", "Camille", "Je peux d’abord écouter.", store=store)
         reported = continue_lesson("student-c", "Camille", store=store)
         check(reported["current_step"] == "report", "report step missing")
+        quoted = list_reviews(store)["reviews"]
+        camille = next(row for row in quoted if row["student_id"] == "student-c")
+        check(camille["quotes"] == ["Je peux d’abord écouter."], "the report quoted lines from before the patient")
         decision = decide_review("student-c", "confirm", store=store)
         check(decision["status"] == "confirmed", "confirm did not stick")
         seen = history_payload("student-c", "Camille", store=store)

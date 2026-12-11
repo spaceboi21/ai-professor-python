@@ -180,6 +180,41 @@ class TutorMemory:
             self._save()
             return dict(review)
 
+    def shortcuts_for(self, student_id: str) -> List[dict]:
+        space_id = student_space_id(student_id)
+        with self._lock:
+            space = self.spaces.get(space_id) or {}
+            return [dict(item) for item in space.get("shortcuts") or []]
+
+    def add_shortcut(self, student_id: str, module_id: str, reason: str) -> dict:
+        cleaned = " ".join((reason or "").split())
+        if not cleaned:
+            raise ValueError("reason")
+        record = {"module_id": module_id, "reason": cleaned, "created_at": _now()}
+        with self._lock:
+            space = self._student_space(student_id)
+            space.setdefault("shortcuts", []).append(record)
+            self._save()
+        return dict(record)
+
+    def all_shortcuts(self) -> List[dict]:
+        with self._lock:
+            found = []
+            for space in self.spaces.values():
+                if space.get("kind") != "student":
+                    continue
+                for item in space.get("shortcuts") or []:
+                    found.append(
+                        {
+                            "student_id": space.get("student_id"),
+                            "display_name": space.get("display_name") or space.get("student_id"),
+                            "module_id": item.get("module_id"),
+                            "reason": item.get("reason"),
+                            "created_at": item.get("created_at"),
+                        }
+                    )
+            return found
+
     def students(self) -> List[dict]:
         with self._lock:
             found = []

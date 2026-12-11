@@ -9,8 +9,10 @@ from ai_professor.tutor.course_ue101 import (
     COURSE_SPACE,
     COURSE_VIDEO_TITLE,
     LESSON_STEPS,
+    PATH_STATE_LABELS,
     PATH_STEPS,
     PRESENTATION_TITLE,
+    SCORE_AXES,
 )
 from ai_professor.tutor.dialogue import compose_reply, opening_text
 from ai_professor.tutor.memory import TutorMemory, student_space_id
@@ -38,13 +40,26 @@ def payment_enabled() -> bool:
     return os.getenv("TUTOR_PAYMENT_ENABLED", "").strip().lower() in {"1", "true", "yes"}
 
 
-def path_payload() -> dict:
+def path_payload(student_id: str = "", store: TutorMemory = None) -> dict:
     enabled = payment_enabled()
+    waived = set()
+    if student_id and store is not None:
+        waived = {item["module_id"] for item in store.shortcuts_for(student_id)}
     steps = []
     for step in PATH_STEPS:
-        item = dict(step)
-        item["payment_enabled"] = bool(enabled and step["status"] == "À payer")
-        steps.append(item)
+        state = step["state"]
+        if step["id"] in waived and state != "en_cours":
+            state = "dispense"
+        steps.append(
+            {
+                "id": step["id"],
+                "label": step["label"],
+                "state": state,
+                "status": PATH_STATE_LABELS[state],
+                "open": state == "en_cours",
+                "payment_enabled": bool(enabled and state == "a_payer"),
+            }
+        )
     return {"course_id": "ue-101", "payment_enabled": enabled, "steps": steps}
 
 
@@ -137,6 +152,42 @@ def list_reviews(store: TutorMemory = None) -> dict:
     return {"reviews": rows}
 
 
+def admin_payload(store: TutorMemory = None) -> dict:
+    memory = store or get_store()
+    path = path_payload()
+    return {
+        "scores": [{"id": axis["id"], "label": axis["label"], "value": None} for axis in SCORE_AXES],
+        "payments": [
+            {
+                "id": step["id"],
+                "label": step["label"],
+                "status": step["status"],
+                "charging": False,
+            }
+            for step in path["steps"]
+            if step["state"] == "a_payer"
+        ],
+        "charging_enabled": False,
+        "shortcuts": memory.all_shortcuts(),
+    }
+
+
+def grant_shortcut(student_id: str, module_id: str, reason: str, store: TutorMemory = None) -> dict:
+    memory = store or get_store()
+    cleaned = " ".join((reason or "").split())
+    if not cleaned:
+        raise ValueError("reason")
+    known = {step["id"] for step in PATH_STEPS}
+    if module_id not in known or module_id == "ue-101":
+        raise ValueError("module")
+    record = memory.add_shortcut(student_id, module_id, cleaned)
+    return {
+        "student_id": student_id.strip(),
+        "module_id": module_id,
+        "reason": record["reason"],
+    }
+
+
 def decide_review(student_id: str, decision: str, store: TutorMemory = None) -> dict:
     memory = store or get_store()
     if decision not in {"confirm", "send_back"}:
@@ -191,7 +242,7 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
         "messages": messages,
         "continue_allowed": continue_allowed,
         "composer": composer,
-        "path": path_payload(),
+        "path": path_payload(student_id, memory),
     }
 
 

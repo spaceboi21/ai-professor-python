@@ -65,9 +65,30 @@ LESSON_STEPS = (
 PRESENTATION_TITLE = "Présentation, Pr Quaderi"
 COURSE_VIDEO_TITLE = "Cours"
 
+# Codes only. No prices and no video files. Only en_cours can be walked.
 PATH_STEPS = (
-    {"id": "ue-101", "label": "UE 101", "status": "En cours", "open": True},
-    {"id": "ue-102", "label": "UE 102", "status": "À payer", "open": False},
-    {"id": "ue-103", "label": "UE 103", "status": "Verrouillé", "open": False},
-    {"id": "ue-202", "label": "UE 202", "status": "Dispensé", "open": False},
+    {"id": "ue-101", "label": "UE 101", "state": "en_cours"},
+    {"id": "ue-102", "label": "UE 102", "state": "a_payer"},
+    {"id": "ue-103", "label": "UE 103", "state": "verrouille"},
+    {"id": "ue-104", "label": "UE 104", "state": "verrouille"},
+    {"id": "ue-105", "label": "UE 105", "state": "verrouille"},
+    {"id": "ue-106", "label": "UE 106", "state": "verrouille"},
+    {"id": "ue-107", "label": "UE 107", "state": "verrouille"},
+    {"id": "ue-108", "label": "UE 108", "state": "verrouille"},
+    {"id": "ue-109", "label": "UE 109", "state": "verrouille"},
+    {"id": "ue-202", "label": "UE 202", "state": "dispense"},
+)
+
+PATH_STATE_LABELS = {
+    "en_cours": "En cours",
+    "a_payer": "À payer",
+    "verrouille": "Verrouillé",
+    "dispense": "Dispensé",
+}
+
+SCORE_AXES = (
+    {"id": "connection", "label": "Connection"},
+    {"id": "work", "label": "Work"},
+    {"id": "investment", "label": "Investment"},
+    {"id": "success", "label": "Success"},
 )

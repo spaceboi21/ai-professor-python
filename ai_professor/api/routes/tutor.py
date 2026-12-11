@@ -4,8 +4,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from ai_professor.tutor.service import (
+    admin_payload,
     continue_lesson,
     decide_review,
+    grant_shortcut,
     history_payload,
     list_reviews,
     path_payload,
@@ -30,6 +32,12 @@ class TutorContinueIn(BaseModel):
 class TutorReviewIn(BaseModel):
     student_id: str = Field(min_length=1, max_length=128)
     decision: str = Field(min_length=1, max_length=32)
+
+
+class TutorShortcutIn(BaseModel):
+    student_id: str = Field(min_length=1, max_length=128)
+    module_id: str = Field(min_length=1, max_length=32)
+    reason: str = Field(default="", max_length=500)
 
 
 @router.get("/ue-101/path")
@@ -80,3 +88,16 @@ async def ue101_review(body: TutorReviewIn):
         return decide_review(body.student_id, body.decision)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Décision invalide") from exc
+
+
+@router.get("/admin")
+async def tutor_admin():
+    return admin_payload()
+
+
+@router.post("/admin/shortcut")
+async def tutor_shortcut(body: TutorShortcutIn):
+    try:
+        return grant_shortcut(body.student_id, body.module_id, body.reason)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="A written reason is required") from exc

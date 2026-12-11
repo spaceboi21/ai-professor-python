@@ -9,8 +9,10 @@ from pathlib import Path
 from ai_professor.tutor.course_ue101 import COURSE_PASSAGES, COURSE_SPACE
 from ai_professor.tutor.memory import TutorMemory, embed
 from ai_professor.tutor.service import (
+    admin_payload,
     continue_lesson,
     decide_review,
+    grant_shortcut,
     history_payload,
     list_reviews,
     path_payload,
@@ -49,10 +51,28 @@ def main() -> None:
         check(history["messages"][0]["role"] == "tutor", "opening missing")
         check(len(history["messages"]) == 3, "history dropped a message")
         path = path_payload()
+        check(len(path["steps"]) == 10, "the path is not ten modules")
+        check(sum(1 for step in path["steps"] if step["open"]) == 1, "more than one module is open")
         check(path["payment_enabled"] is False, "payment should be off")
         payable = next(step for step in path["steps"] if step["status"] == "À payer")
         check(payable["payment_enabled"] is False, "payable step is armed")
         check("amount" not in payable and "checkout_url" not in payable, "a price or charge was invented")
+        locked = [step for step in path["steps"] if step["state"] == "verrouille"]
+        check(len(locked) == 7, "locked modules missing")
+        admin = admin_payload(store)
+        check(all(score["value"] is None for score in admin["scores"]), "a score was invented")
+        check(admin["charging_enabled"] is False, "charging is on")
+        check(admin["payments"][0]["status"] == "À payer", "payment list lost À payer")
+        try:
+            grant_shortcut("student-a", "ue-103", "   ", store=store)
+            check(False, "a blank reason was accepted")
+        except ValueError:
+            pass
+        saved = grant_shortcut("student-a", "ue-103", "Dispense écrite pour l'essai.", store=store)
+        check(saved["reason"].startswith("Dispense"), "the reason was not kept")
+        waived = path_payload("student-a", store)
+        ue103 = next(step for step in waived["steps"] if step["id"] == "ue-103")
+        check(ue103["status"] == "Dispensé" and ue103["open"] is False, "the shortcut did not stay closed")
 
         early = continue_lesson("student-a", "Camille", store=store)
         early_types = [item["type"] for item in early["timeline"]]

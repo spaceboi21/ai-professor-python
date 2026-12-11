@@ -95,19 +95,36 @@ class TutorMemory:
         )
         temporary.replace(self.path)
 
-    def ensure_opening(self, student_id: str, text: str) -> None:
-        """Store the first tutor line once, even if two requests arrive together."""
+    def _student_space(self, student_id: str) -> dict:
         space_id = student_space_id(student_id)
+        space = self.spaces.setdefault(
+            space_id,
+            {
+                "kind": "student",
+                "student_id": student_id.strip(),
+                "records": [],
+                "lesson_step": "hello",
+                "review": None,
+                "display_name": "",
+            },
+        )
+        if space.get("kind") != "student":
+            raise ValueError("space")
+        space.setdefault("lesson_step", "hello")
+        space.setdefault("review", None)
+        space.setdefault("display_name", "")
+        return space
+
+    def ensure_opening(self, student_id: str, text: str, display_name: str = "") -> None:
+        """Store the first tutor line once, even if two requests arrive together."""
         if text is None or text.strip() == "":
             raise ValueError("text")
         with self._lock:
-            space = self.spaces.setdefault(
-                space_id,
-                {"kind": "student", "student_id": student_id.strip(), "records": []},
-            )
-            if space.get("kind") != "student":
-                raise ValueError("space")
+            space = self._student_space(student_id)
+            if display_name.strip():
+                space["display_name"] = " ".join(display_name.split())
             if space["records"]:
+                self._save()
                 return
             space["records"].append(
                 {
@@ -120,12 +137,54 @@ class TutorMemory:
             )
             self._save()
 
+    def lesson_step(self, student_id: str) -> str:
+        with self._lock:
+            space = self._student_space(student_id)
+            return space.get("lesson_step") or "hello"
+
+    def set_lesson_step(self, student_id: str, step: str) -> None:
+        with self._lock:
+            space = self._student_space(student_id)
+            space["lesson_step"] = step
+            self._save()
+
+    def review_state(self, student_id: str):
+        with self._lock:
+            space = self._student_space(student_id)
+            return space.get("review")
+
+    def set_review(self, student_id: str, status: str) -> dict:
+        if status not in ("waiting", "confirmed", "sent_back"):
+            raise ValueError("review")
+        with self._lock:
+            space = self._student_space(student_id)
+            review = {"status": status, "updated_at": _now()}
+            space["review"] = review
+            self._save()
+            return dict(review)
+
+    def students(self) -> List[dict]:
+        with self._lock:
+            found = []
+            for space in self.spaces.values():
+                if space.get("kind") != "student":
+                    continue
+                found.append(
+                    {
+                        "student_id": space.get("student_id"),
+                        "display_name": space.get("display_name") or "",
+                        "lesson_step": space.get("lesson_step") or "hello",
+                        "review": space.get("review"),
+                        "messages": [_public(record) for record in space.get("records", [])],
+                    }
+                )
+            return found
+
     def add_message(self, student_id: str, role: str, text: str) -> dict:
         if role not in ("student", "tutor"):
             raise ValueError("role")
         if text is None or text.strip() == "":
             raise ValueError("text")
-        space_id = student_space_id(student_id)
         record = {
             "id": uuid.uuid4().hex,
             "role": role,
@@ -134,12 +193,7 @@ class TutorMemory:
             "vector": embed(text),
         }
         with self._lock:
-            space = self.spaces.setdefault(
-                space_id,
-                {"kind": "student", "student_id": student_id.strip(), "records": []},
-            )
-            if space.get("kind") != "student":
-                raise ValueError("space")
+            space = self._student_space(student_id)
             space["records"].append(record)
             self._save()
         if record["text"] != text:
@@ -157,6 +211,14 @@ class TutorMemory:
 
     def search_course(self, query: str, k: int = 2) -> List[dict]:
         return self._search(COURSE_SPACE, query, k)
+
+    def course_record(self, record_id: str):
+        with self._lock:
+            records = self.spaces.get(COURSE_SPACE, {}).get("records", [])
+            for record in records:
+                if record.get("id") == record_id:
+                    return _public(record)
+        return None
 
     def _search(self, space_id: str, query: str, k: int) -> List[dict]:
         with self._lock:

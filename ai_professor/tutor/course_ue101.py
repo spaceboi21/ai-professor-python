@@ -43,7 +43,27 @@ COURSE_PASSAGES = (
             "diagnostic posé dès les premiers mots."
         ),
     },
+    {
+        "id": "patient",
+        "title": "Patient",
+        "text": (
+            "Je ne vois pas pourquoi je devrais vous faire confiance. "
+            "Vous allez me juger."
+        ),
+    },
 )
+
+# The server owns this order. Video length and watch rules are not set here.
+LESSON_STEPS = (
+    {"id": "hello", "label": "Bonjour"},
+    {"id": "presentation", "label": "Présentation"},
+    {"id": "course", "label": "Cours"},
+    {"id": "roleplay", "label": "Jeu de rôle"},
+    {"id": "report", "label": "Compte rendu"},
+)
+
+PRESENTATION_TITLE = "Présentation, Pr Quaderi"
+COURSE_VIDEO_TITLE = "Cours"
 
 PATH_STEPS = (
     {"id": "ue-101", "label": "UE 101", "status": "En cours", "open": True},
@@ -51,5 +71,3 @@ PATH_STEPS = (
     {"id": "ue-103", "label": "UE 103", "status": "Verrouillé", "open": False},
     {"id": "ue-202", "label": "UE 202", "status": "Dispensé", "open": False},
 )
-
-CLIP = {"kicker": "Cours", "title": "Présentation, Pr Quaderi"}

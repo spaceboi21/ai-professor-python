@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
 from ai_professor.tutor.course_ue101 import COURSE_PASSAGES, COURSE_SPACE
 from ai_professor.tutor.memory import TutorMemory, embed
-from ai_professor.tutor.service import history_payload, send_message
+from ai_professor.tutor.service import (
+    continue_lesson,
+    decide_review,
+    history_payload,
+    path_payload,
+    send_message,
+)
 
 
 def check(condition: bool, message: str) -> None:
@@ -16,6 +23,7 @@ def check(condition: bool, message: str) -> None:
 
 
 def main() -> None:
+    os.environ.pop("TUTOR_PAYMENT_ENABLED", None)
     with tempfile.TemporaryDirectory() as folder:
         store = TutorMemory(Path(folder) / "store.json")
         long_text = "Première ligne.\nDeuxième ligne, avec l’alliance et un espace final.  "
@@ -39,6 +47,32 @@ def main() -> None:
         history = history_payload("student-a", "Camille", store=store)
         check(history["messages"][0]["role"] == "tutor", "opening missing")
         check(len(history["messages"]) == 3, "history dropped a message")
+        path = path_payload()
+        check(path["payment_enabled"] is False, "payment should be off")
+        payable = next(step for step in path["steps"] if step["status"] == "À payer")
+        check(payable["payment_enabled"] is False, "payable step is armed")
+        check("amount" not in payable and "checkout_url" not in payable, "a price or charge was invented")
+
+        walked = continue_lesson("student-c", "Camille", store=store)
+        check(walked["current_step"] == "presentation", "server did not own the next step")
+        titles = [item.get("title") for item in walked["timeline"] if item["type"] == "video"]
+        check(titles == ["Présentation, Pr Quaderi"], "presentation video missing")
+        walked = continue_lesson("student-c", "Camille", store=store)
+        check(walked["current_step"] == "course", "course video step missing")
+        walked = continue_lesson("student-c", "Camille", store=store)
+        check(walked["current_step"] == "roleplay", "role-play step missing")
+        patient = next(item["text"] for item in walked["timeline"] if item["type"] == "patient")
+        stored = " ".join(item["text"] for item in store.list_messages("student-c"))
+        check(patient not in stored, "patient line was copied into student memory")
+        held = continue_lesson("student-c", "Camille", store=store)
+        check(held["current_step"] == "roleplay", "role-play advanced with no reply")
+        send_message("student-c", "Camille", "Je peux d’abord écouter.", store=store)
+        reported = continue_lesson("student-c", "Camille", store=store)
+        check(reported["current_step"] == "report", "report step missing")
+        decision = decide_review("student-c", "confirm", store=store)
+        check(decision["status"] == "confirmed", "confirm did not stick")
+        sent_back = decide_review("student-c", "send_back", store=store)
+        check(sent_back["status"] == "sent_back", "send-back did not stick")
         reloaded = TutorMemory(store.path)
         again = " ".join(item["text"] for item in reloaded.list_messages("student-a"))
         check(long_text in again, "reload lost the full message")

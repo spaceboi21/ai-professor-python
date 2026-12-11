@@ -17,11 +17,7 @@ from ai_professor.tutor.course_ue101 import COURSE_PASSAGES
 def opening_text(display_name: str) -> str:
     name = " ".join((display_name or "").split())
     hello = f"Bonjour {name}." if name else "Bonjour."
-    return (
-        f"{hello} En UE 101, la notion d’alliance est encore fragile. "
-        "Le patient dit qu’il ne veut pas être jugé. "
-        "Que lui répondez-vous avant de conclure ?"
-    )
+    return f"{hello} En UE 101, la notion d’alliance est encore fragile."
 
 
 def compose_reply(

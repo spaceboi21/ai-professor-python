@@ -1,0 +1,22 @@
+{
+  "apps": [
+    {
+      "name": "ai-professor-python",
+      "script": "server.py",
+      "interpreter": "/opt/ai/ai-professor-python/venv/bin/python",
+      "watch": false,
+      "cwd": "/opt/ai/ai-professor-python",
+      "autorestart": true,
+      "max_restarts": 10,
+      "min_uptime": "10s",
+      "max_memory_restart": "1G",
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      },
+      "error_file": "/home/ubuntu/.pm2/logs/ai-professor-python-error.log",
+      "out_file": "/home/ubuntu/.pm2/logs/ai-professor-python-out.log",
+      "log_date_format": "YYYY-MM-DD HH:mm:ss Z",
+      "merge_logs": true
+    }
+  ]
+}

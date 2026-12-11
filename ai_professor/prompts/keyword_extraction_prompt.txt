@@ -1,0 +1,7 @@
+Extract the most important medical and educational keywords from the following text.
+Focus on concepts, symptoms, procedures, anatomical terms, and learning topics.
+
+TEXT:
+{text}
+ 
+Return only a comma-separated list of keywords (5-15 keywords): 

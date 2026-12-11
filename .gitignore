@@ -1,0 +1,97 @@
+# AI Professor Platform - Production .gitignore
+
+# Environment and Secrets
+.env
+.env.local
+.env.production
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv
+.env
+
+# Testing and Debug Files
+test_*.py
+debug_*.py
+*_test.py
+*_debug.py
+*.test
+*.debug
+
+# Logs
+*.log
+logs/
+log/
+
+# Temporary Files
+tmp/
+temp/
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# IDE and Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Data Files (prevent accidental commit of sensitive data)
+data/
+uploads/
+documents/
+*.pdf
+*.docx
+*.txt.bak
+
+# Model Checkpoints and Cache
+models/
+checkpoints/
+.cache/
+.huggingface/
+
+# Database Files
+*.db
+*.sqlite
+*.sqlite3
+
+# Jupyter Notebooks (if any)
+.ipynb_checkpoints
+
+# OS Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

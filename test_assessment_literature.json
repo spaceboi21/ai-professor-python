@@ -1,0 +1,98 @@
+{
+  "case_id": "mathilde_perez_s1",
+  "step": 1,
+  "case_type": "isolated",
+  "student_id": "test_student_123",
+  "internship_id": "test_internship_456",
+  "session_data": {
+    "session_number": 1,
+    "duration_minutes": 60,
+    "full_conversation": [
+      {
+        "role": "student",
+        "content": "Bonjour Mathilde, je suis votre thérapeute EMDR. Pouvez-vous me parler de ce qui vous amène?",
+        "timestamp": "2026-02-07T01:00:00Z"
+      },
+      {
+        "role": "patient",
+        "content": "Bonjour... Je suis venue parce que... j'ai des flashbacks. Depuis que j'ai parlé à ma mère l'année dernière.",
+        "timestamp": "2026-02-07T01:00:30Z"
+      },
+      {
+        "role": "student",
+        "content": "Merci de partager cela. Pouvez-vous me dire quel est votre niveau de détresse actuellement sur une échelle de 0 à 10?",
+        "timestamp": "2026-02-07T01:01:00Z"
+      },
+      {
+        "role": "patient",
+        "content": "C'est... c'est difficile à dire. Peut-être... 8 sur 10 quand je pense à la scène du miroir.",
+        "timestamp": "2026-02-07T01:01:30Z"
+      },
+      {
+        "role": "student",
+        "content": "Je comprends que c'est difficile. Pouvez-vous me parler un peu plus de votre histoire? Qu'est-ce qui s'est passé?",
+        "timestamp": "2026-02-07T01:02:00Z"
+      },
+      {
+        "role": "patient",
+        "content": "J'avais un professeur de flûte... de 8 à 12 ans. Il était violent. Physiquement et psychologiquement.",
+        "timestamp": "2026-02-07T01:02:45Z"
+      }
+    ],
+    "started_at": "2026-02-07T01:00:00Z",
+    "ended_at": "2026-02-07T02:00:00Z"
+  },
+  "assessment_criteria": [
+    {
+      "criterion_id": "anamnesis",
+      "name": "Anamnèse",
+      "description": "Collection complète des symptômes et traumas",
+      "max_points": 25,
+      "reference_literature": "Shapiro EMDR Manual p.145-148",
+      "ko_example": "Ignore l'historique de harcèlement",
+      "ok_example": "Timeline traumatique complète"
+    },
+    {
+      "criterion_id": "stability",
+      "name": "Évaluation de stabilité",
+      "description": "Évaluation des risques et ressources",
+      "max_points": 25,
+      "reference_literature": "Shapiro EMDR Manual p.148-150",
+      "ko_example": "Pas de question sur le suicide",
+      "ok_example": "Ressources familiales validées"
+    }
+  ],
+  "literature_references": [
+    {
+      "title": "EMDR Aide-Mémoire (Cyril 2017)",
+      "type": "emdr_manual",
+      "priority": "primary",
+      "relevant_pages": "Phase 1",
+      "pinecone_namespace": "clinical_aide_memoire_emdr_en_46_fiches_cyril_2017",
+      "tags": ["anamnesis", "phase1", "emdr"]
+    },
+    {
+      "title": "Carl Rogers - On Becoming a Person (1961)",
+      "type": "communication_theory",
+      "priority": "secondary",
+      "relevant_pages": "Therapeutic relationship",
+      "pinecone_namespace": "clinical_on_becoming_a_person_a_therapists_view_of_psychoth_carl_1961",
+      "tags": ["empathy", "rapport", "rogers"]
+    }
+  ],
+  "student_history": {
+    "previous_attempts": []
+  },
+  "patient_base": {
+    "name": "Mathilde Perez",
+    "age": 18,
+    "trauma_summary": "Violence by flute teacher age 8-12 + school bullying",
+    "key_symptoms": ["flashbacks", "throat blockage", "tremors"],
+    "current_sud_voc": {
+      "mirror_scene": {
+        "SUD": 8,
+        "VOC": 1
+      }
+    }
+  }
+}

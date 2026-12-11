@@ -15,8 +15,10 @@ from ai_professor.tutor.service import (
     grant_shortcut,
     history_payload,
     list_reviews,
+    mark_interview,
     path_payload,
     send_message,
+    set_recording_consent,
 )
 
 
@@ -73,6 +75,15 @@ def main() -> None:
         waived = path_payload("student-a", store)
         ue103 = next(step for step in waived["steps"] if step["id"] == "ue-103")
         check(ue103["status"] == "Dispensé" and ue103["open"] is False, "the shortcut did not stay closed")
+        hidden = "Le professeur a noté des mots qui ne doivent pas être gardés."
+        refused = mark_interview("student-c", hidden, store=store)
+        check(refused["happened"] is True and refused["transcript"] is None, "a transcript was kept without consent")
+        check(hidden not in " ".join(item["text"] for item in store.list_messages("student-c")), "transcript entered memory without consent")
+        set_recording_consent("student-c", True, store=store)
+        kept = "Entretien : l'étudiant a nommé la demande avant de conclure."
+        accepted = mark_interview("student-c", kept, store=store)
+        check(accepted["transcript"] == kept, "the agreed transcript was not stored in full")
+        check(any(item["role"] == "interview" and item["text"] == kept for item in store.list_messages("student-c")), "transcript missing from student memory")
 
         early = continue_lesson("student-a", "Camille", store=store)
         early_types = [item["type"] for item in early["timeline"]]

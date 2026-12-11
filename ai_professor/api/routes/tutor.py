@@ -10,6 +10,8 @@ from ai_professor.tutor.service import (
     grant_shortcut,
     history_payload,
     list_reviews,
+    mark_interview,
+    set_recording_consent,
     path_payload,
     send_message,
     session_payload,
@@ -38,6 +40,16 @@ class TutorShortcutIn(BaseModel):
     student_id: str = Field(min_length=1, max_length=128)
     module_id: str = Field(min_length=1, max_length=32)
     reason: str = Field(default="", max_length=500)
+
+
+class RecordingIn(BaseModel):
+    student_id: str = Field(min_length=1, max_length=128)
+    agreed: bool = False
+
+
+class InterviewIn(BaseModel):
+    student_id: str = Field(min_length=1, max_length=128)
+    transcript: str = Field(default="", max_length=20000)
 
 
 @router.get("/ue-101/path")
@@ -88,6 +100,22 @@ async def ue101_review(body: TutorReviewIn):
         return decide_review(body.student_id, body.decision)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Décision invalide") from exc
+
+
+@router.post("/ue-101/recording")
+async def ue101_recording(body: RecordingIn):
+    try:
+        return set_recording_consent(body.student_id, body.agreed)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Étudiant invalide") from exc
+
+
+@router.post("/ue-101/interview")
+async def ue101_interview(body: InterviewIn):
+    try:
+        return mark_interview(body.student_id, body.transcript)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Entretien invalide") from exc
 
 
 @router.get("/admin")

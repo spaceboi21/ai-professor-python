@@ -141,12 +141,18 @@ def list_reviews(store: TutorMemory = None) -> dict:
             if item["role"] == "student" and (not marker or item["created_at"] >= marker)
         ]
         review = student["review"] or {"status": "waiting"}
+        interview = student.get("interview") or {"happened": False, "transcript": None}
         rows.append(
             {
                 "student_id": student["student_id"],
                 "display_name": student["display_name"] or student["student_id"],
                 "status": review.get("status") or "waiting",
                 "quotes": quotes,
+                "recording_consent": bool(student.get("recording_consent")),
+                "interview": {
+                    "happened": bool(interview.get("happened")),
+                    "transcript": interview.get("transcript"),
+                },
             }
         )
     return {"reviews": rows}
@@ -185,6 +191,32 @@ def grant_shortcut(student_id: str, module_id: str, reason: str, store: TutorMem
         "student_id": student_id.strip(),
         "module_id": module_id,
         "reason": record["reason"],
+    }
+
+
+def set_recording_consent(student_id: str, agreed: bool, store: TutorMemory = None) -> dict:
+    memory = store or get_store()
+    value = memory.set_recording_consent(student_id, agreed)
+    return {"student_id": student_id.strip(), "recording_consent": value}
+
+
+def mark_interview(student_id: str, transcript: str = "", store: TutorMemory = None) -> dict:
+    """Record that the interview happened. No model is called."""
+    memory = store or get_store()
+    _ensure_opening(memory, student_id, "")
+    agreed = memory.recording_consent(student_id)
+    saved = None
+    if agreed:
+        text = (transcript or "").strip()
+        if text:
+            memory.add_message(student_id, "interview", text)
+            saved = text
+    record = memory.set_interview(student_id, saved)
+    return {
+        "student_id": student_id.strip(),
+        "happened": True,
+        "recording_consent": agreed,
+        "transcript": record["transcript"],
     }
 
 
@@ -242,6 +274,7 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
         "messages": messages,
         "continue_allowed": continue_allowed,
         "composer": composer,
+        "recording_consent": memory.recording_consent(student_id),
         "path": path_payload(student_id, memory),
     }
 
@@ -273,11 +306,12 @@ def _video(memory: TutorMemory, record_id: str, step_id: str, title: str) -> dic
 
 
 def _timeline(messages: list, index: int, patient, report, roleplay_at: str = "", memory: TutorMemory = None) -> list:
+    spoken = [item for item in messages if item.get("role") != "interview"]
     if roleplay_at:
-        earlier = [item for item in messages if item["created_at"] < roleplay_at]
-        later = [item for item in messages if item["created_at"] >= roleplay_at]
+        earlier = [item for item in spoken if item["created_at"] < roleplay_at]
+        later = [item for item in spoken if item["created_at"] >= roleplay_at]
     else:
-        earlier, later = messages, []
+        earlier, later = spoken, []
     items = [{"type": "message", "message": item} for item in earlier]
     if index >= _STEP_IDS.index("presentation"):
         items.append(_video(memory, "quaderi", "presentation", PRESENTATION_TITLE))

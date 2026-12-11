@@ -114,6 +114,8 @@ class TutorMemory:
         space.setdefault("review", None)
         space.setdefault("display_name", "")
         space.setdefault("markers", {})
+        space.setdefault("recording_consent", False)
+        space.setdefault("interview", None)
         return space
 
     def ensure_opening(self, student_id: str, text: str, display_name: str = "") -> None:
@@ -215,6 +217,31 @@ class TutorMemory:
                     )
             return found
 
+    def set_recording_consent(self, student_id: str, agreed: bool) -> bool:
+        with self._lock:
+            space = self._student_space(student_id)
+            space["recording_consent"] = bool(agreed)
+            self._save()
+            return space["recording_consent"]
+
+    def recording_consent(self, student_id: str) -> bool:
+        space_id = student_space_id(student_id)
+        with self._lock:
+            space = self.spaces.get(space_id) or {}
+            return bool(space.get("recording_consent"))
+
+    def set_interview(self, student_id: str, transcript: str = None) -> dict:
+        record = {
+            "happened": True,
+            "at": _now(),
+            "transcript": transcript,
+        }
+        with self._lock:
+            space = self._student_space(student_id)
+            space["interview"] = record
+            self._save()
+        return dict(record)
+
     def students(self) -> List[dict]:
         with self._lock:
             found = []
@@ -227,13 +254,15 @@ class TutorMemory:
                         "display_name": space.get("display_name") or "",
                         "lesson_step": space.get("lesson_step") or "hello",
                         "review": space.get("review"),
+                        "recording_consent": bool(space.get("recording_consent")),
+                        "interview": space.get("interview"),
                         "messages": [_public(record) for record in space.get("records", [])],
                     }
                 )
             return found
 
     def add_message(self, student_id: str, role: str, text: str) -> dict:
-        if role not in ("student", "tutor"):
+        if role not in ("student", "tutor", "interview"):
             raise ValueError("role")
         if text is None or text.strip() == "":
             raise ValueError("text")

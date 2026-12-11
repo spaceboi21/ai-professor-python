@@ -1,0 +1,55 @@
+"""UE 101 course text. This space is not a student's memory."""
+
+from __future__ import annotations
+
+COURSE_ID = "ue-101"
+COURSE_SPACE = "course:ue-101"
+
+# Working text for this tutor. It is not the school booklet.
+COURSE_PASSAGES = (
+    {
+        "id": "alliance",
+        "title": "Alliance thérapeutique",
+        "text": (
+            "L’alliance thérapeutique, en UE 101, se tient tant que l’étudiant "
+            "reçoit la personne avant de conclure. Le lien se juge à cette "
+            "attente, pas à la vitesse du conseil."
+        ),
+    },
+    {
+        "id": "ne-pas-conclure",
+        "title": "Nommer la demande",
+        "text": (
+            "Le livret de l’UE 101 demande de ne pas conclure avant d’avoir "
+            "nommé la demande. Écouter ce qui amène la personne vient avant "
+            "le jugement et avant le conseil."
+        ),
+    },
+    {
+        "id": "processus",
+        "title": "Processus psychiques",
+        "text": (
+            "Les processus psychiques de niveau 1 montrent comment une personne "
+            "protège un lien encore fragile : méfiance, peur du jugement, retrait "
+            "quand elle se sent déjà classée."
+        ),
+    },
+    {
+        "id": "quaderi",
+        "title": "Présentation, Pr Quaderi",
+        "text": (
+            "La présentation du professeur Quaderi ouvre l’UE 101, Développement "
+            "psychique. Le psychisme s’y lit dans la relation, pas dans un "
+            "diagnostic posé dès les premiers mots."
+        ),
+    },
+)
+
+PATH_STEPS = (
+    {"id": "ue-101", "label": "UE 101", "status": "En cours", "open": True},
+    {"id": "ue-102", "label": "UE 102", "status": "À payer", "open": False},
+    {"id": "ue-103", "label": "UE 103", "status": "Verrouillé", "open": False},
+    {"id": "ue-202", "label": "UE 202", "status": "Dispensé", "open": False},
+)
+
+CLIP = {"kicker": "Cours", "title": "Présentation, Pr Quaderi"}

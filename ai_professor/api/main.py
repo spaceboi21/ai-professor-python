@@ -20,7 +20,7 @@ except ImportError:
     load_dotenv()
 
 # Import route modules
-from ai_professor.api.routes import chat, documents, modules, anchor_chat, quiz_chat, internship
+from ai_professor.api.routes import chat, documents, modules, anchor_chat, quiz_chat, internship, tutor
 
 logger = structlog.get_logger(__name__)
 
@@ -112,6 +112,7 @@ app.include_router(modules.router, prefix="/api/v1/modules", tags=["modules"])
 app.include_router(anchor_chat.router, prefix="/api/v1/chat/anchor", tags=["anchor-chat"])
 app.include_router(quiz_chat.router, prefix="/api/v1/chat/quiz", tags=["quiz-chat"])
 app.include_router(internship.router, prefix="/api/v1/internship", tags=["internship"])
+app.include_router(tutor.router, prefix="/api/v1/tutor", tags=["tutor"])
 
 # QA routes are included in chat.router under /api/v1/chat/qa/
 

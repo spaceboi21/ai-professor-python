@@ -17,10 +17,18 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from ai_professor.tutor.course_ue101 import COURSE_PASSAGES, COURSE_SPACE
+from ai_professor.tutor.course_ue101 import COURSE_PASSAGES, COURSE_SPACE, PATH_STEPS
 
 _DIM = 256
 _TOKEN = re.compile(r"[0-9a-zàâäçéèêëîïôùûüœ]+", re.IGNORECASE)
+SLOTS_SPACE = "module-slots"
+_SLOT_KEYS = (
+    "presentation_video",
+    "course_video",
+    "booklet",
+    "rules",
+    "patient_script",
+)
 
 
 def student_space_id(student_id: str) -> str:
@@ -84,6 +92,7 @@ class TutorMemory:
             "course_id": "ue-101",
             "records": [_course_record(passage) for passage in COURSE_PASSAGES],
         }
+        self._ensure_slots()
         self._save()
 
     def _save(self) -> None:
@@ -242,6 +251,72 @@ class TutorMemory:
             self._save()
         return dict(record)
 
+    def module_slots(self) -> Dict[str, dict]:
+        with self._lock:
+            self._ensure_slots()
+            modules = self.spaces[SLOTS_SPACE]["modules"]
+            return {module_id: dict(slot) for module_id, slot in modules.items()}
+
+    def module_slot(self, module_id: str) -> dict:
+        slots = self.module_slots()
+        if module_id not in slots:
+            raise ValueError("module")
+        return slots[module_id]
+
+    def save_module_slot(self, module_id: str, fields: dict) -> dict:
+        if module_id not in {step["id"] for step in PATH_STEPS}:
+            raise ValueError("module")
+        cleaned = {}
+        for key in _SLOT_KEYS:
+            if key not in fields:
+                continue
+            value = fields[key]
+            if not isinstance(value, str):
+                raise ValueError(key)
+            value = value.strip()
+            if len(value) > 20000:
+                raise ValueError(key)
+            if key.endswith("_video") and (".." in value or "\n" in value):
+                raise ValueError(key)
+            cleaned[key] = value
+        with self._lock:
+            self._ensure_slots()
+            slot = self.spaces[SLOTS_SPACE]["modules"][module_id]
+            slot.update(cleaned)
+            self._save()
+            return dict(slot)
+
+    def activity_counts(self) -> Dict[str, int]:
+        """Counts of stored student activity. Zero means that fact is absent."""
+        connection = work = investment = success = 0
+        with self._lock:
+            for space in self.spaces.values():
+                if space.get("kind") != "student":
+                    continue
+                for record in space.get("records") or []:
+                    if record.get("role") == "student":
+                        connection += 1
+                markers = space.get("markers") or {}
+                work += sum(1 for key in markers if key != "hello")
+                if (space.get("interview") or {}).get("happened"):
+                    investment += 1
+                if (space.get("review") or {}).get("status") == "confirmed":
+                    success += 1
+        return {
+            "connection": connection,
+            "work": work,
+            "investment": investment,
+            "success": success,
+        }
+
+    def _ensure_slots(self) -> None:
+        space = self.spaces.setdefault(SLOTS_SPACE, {"kind": "slots", "modules": {}})
+        if space.get("kind") != "slots":
+            raise ValueError("slots")
+        modules = space.setdefault("modules", {})
+        for step in PATH_STEPS:
+            modules.setdefault(step["id"], _empty_slot())
+
     def students(self) -> List[dict]:
         with self._lock:
             found = []
@@ -317,6 +392,10 @@ class TutorMemory:
     def space_ids(self) -> List[str]:
         with self._lock:
             return sorted(self.spaces)
+
+
+def _empty_slot() -> dict:
+    return {key: "" for key in _SLOT_KEYS}
 
 
 def _course_record(passage: dict) -> dict:

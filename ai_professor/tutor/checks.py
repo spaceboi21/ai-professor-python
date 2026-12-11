@@ -16,7 +16,9 @@ from ai_professor.tutor.service import (
     history_payload,
     list_reviews,
     mark_interview,
+    module_slots_payload,
     path_payload,
+    save_module_slot,
     send_message,
     set_recording_consent,
 )
@@ -31,6 +33,21 @@ def main() -> None:
     os.environ.pop("TUTOR_PAYMENT_ENABLED", None)
     with tempfile.TemporaryDirectory() as folder:
         store = TutorMemory(Path(folder) / "store.json")
+        blank = admin_payload(store)
+        check(all(score["value"] is None for score in blank["scores"]), "a score was set with no activity")
+        slots = module_slots_payload(store)
+        check(len(slots["modules"]) == 10, "module slots are not the ten modules")
+        check(
+            all(
+                not item["booklet"]
+                and not item["rules"]
+                and not item["patient_script"]
+                and not item["presentation_video"]
+                and not item["course_video"]
+                for item in slots["modules"]
+            ),
+            "a module slot was prefilled",
+        )
         long_text = "Première ligne.\nDeuxième ligne, avec l’alliance et un espace final.  "
         sent = send_message("student-a", "Camille", long_text, store=store)
         check(sent["student_message"]["text"] == long_text, "student message was shortened")
@@ -62,7 +79,21 @@ def main() -> None:
         locked = [step for step in path["steps"] if step["state"] == "verrouille"]
         check(len(locked) == 7, "locked modules missing")
         admin = admin_payload(store)
-        check(all(score["value"] is None for score in admin["scores"]), "a score was invented")
+        scored = {item["id"]: item["value"] for item in admin["scores"]}
+        check(scored["connection"] == 2, "stored messages did not count as connection")
+        check(scored["work"] is None, "work was set before a lesson step")
+        check(scored["investment"] is None, "investment was set with no interview")
+        check(scored["success"] is None, "success was set with no confirmation")
+        lodged = save_module_slot(
+            "ue-109",
+            {"booklet": "Le professeur a déposé le livret.", "patient_script": "Script déposé."},
+            store,
+        )
+        check(lodged["booklet"].startswith("Le professeur"), "the booklet was not kept")
+        after_slot = " ".join(item["text"] for item in store.list_messages("student-a"))
+        check("livret" not in after_slot.lower(), "booklet entered student memory")
+        check("Script déposé" not in (store.course_record("patient") or {}).get("text", ""), "course patient was replaced")
+        check(store.module_slot("ue-101")["patient_script"] == "", "UE 101 script was invented")
         check(admin["charging_enabled"] is False, "charging is on")
         check(admin["payments"][0]["status"] == "À payer", "payment list lost À payer")
         try:
@@ -118,11 +149,16 @@ def main() -> None:
         check(camille["quotes"] == ["Je peux d’abord écouter."], "the report quoted lines from before the patient")
         decision = decide_review("student-c", "confirm", store=store)
         check(decision["status"] == "confirmed", "confirm did not stick")
+        confirmed = {item["id"]: item["value"] for item in admin_payload(store)["scores"]}
+        check(confirmed["success"] == 1, "a confirmation did not count")
+        check(confirmed["investment"] == 1, "a stored interview did not count")
         seen = history_payload("student-c", "Camille", store=store)
         report = next(item for item in seen["timeline"] if item["type"] == "report")
         check(report["label"] == "Confirmé", "the student cannot see the confirmation")
         sent_back = decide_review("student-c", "send_back", store=store)
         check(sent_back["status"] == "sent_back", "send-back did not stick")
+        returned_scores = {item["id"]: item["value"] for item in admin_payload(store)["scores"]}
+        check(returned_scores["success"] is None, "send-back was counted as success")
         returned = history_payload("student-c", "Camille", store=store)
         check(returned["composer"] is True, "send-back left the student with no reply")
         check(

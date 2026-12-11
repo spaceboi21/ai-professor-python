@@ -161,8 +161,16 @@ def list_reviews(store: TutorMemory = None) -> dict:
 def admin_payload(store: TutorMemory = None) -> dict:
     memory = store or get_store()
     path = path_payload()
+    counts = memory.activity_counts()
     return {
-        "scores": [{"id": axis["id"], "label": axis["label"], "value": None} for axis in SCORE_AXES],
+        "scores": [
+            {
+                "id": axis["id"],
+                "label": axis["label"],
+                "value": counts[axis["id"]] or None,
+            }
+            for axis in SCORE_AXES
+        ],
         "payments": [
             {
                 "id": step["id"],
@@ -192,6 +200,27 @@ def grant_shortcut(student_id: str, module_id: str, reason: str, store: TutorMem
         "module_id": module_id,
         "reason": record["reason"],
     }
+
+
+def module_slots_payload(store: TutorMemory = None) -> dict:
+    memory = store or get_store()
+    saved = memory.module_slots()
+    return {
+        "modules": [
+            {
+                "id": step["id"],
+                "label": step["label"],
+                **saved[step["id"]],
+            }
+            for step in PATH_STEPS
+        ]
+    }
+
+
+def save_module_slot(module_id: str, fields: dict, store: TutorMemory = None) -> dict:
+    memory = store or get_store()
+    slot = memory.save_module_slot(module_id, fields)
+    return {"id": module_id, **slot}
 
 
 def set_recording_consent(student_id: str, agreed: bool, store: TutorMemory = None) -> dict:
@@ -237,11 +266,20 @@ def _ensure_opening(memory: TutorMemory, student_id: str, display_name: str) -> 
 
 def _session(memory: TutorMemory, student_id: str, step: str, messages: list, review) -> dict:
     index = _STEP_IDS.index(step) if step in _STEP_IDS else 0
+    slot = {}
+    try:
+        slot = memory.module_slot("ue-101")
+    except ValueError:
+        slot = {}
     patient = None
     if index >= _STEP_IDS.index("roleplay"):
-        passage = memory.course_record("patient")
-        if passage:
-            patient = {"text": passage["text"]}
+        script = (slot.get("patient_script") or "").strip()
+        if script:
+            patient = {"text": script}
+        else:
+            passage = memory.course_record("patient")
+            if passage:
+                patient = {"text": passage["text"]}
     report = None
     if step == "report":
         status = (review or {}).get("status") or "waiting"
@@ -270,6 +308,7 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
             report,
             memory.step_marker(student_id, "roleplay") or "",
             memory,
+            slot,
         ),
         "messages": messages,
         "continue_allowed": continue_allowed,
@@ -297,26 +336,57 @@ def _spoke_in_roleplay(memory: TutorMemory, student_id: str) -> bool:
     )
 
 
-def _video(memory: TutorMemory, record_id: str, step_id: str, title: str) -> dict:
+def _video(memory: TutorMemory, record_id: str, step_id: str, title: str, path: str = "") -> dict:
     passage = memory.course_record(record_id)
     item = {"type": "video", "id": step_id, "title": title}
     if passage and passage.get("text"):
         item["text"] = passage["text"]
+    if path:
+        item["path"] = path
     return item
 
 
-def _timeline(messages: list, index: int, patient, report, roleplay_at: str = "", memory: TutorMemory = None) -> list:
+def _timeline(
+    messages: list,
+    index: int,
+    patient,
+    report,
+    roleplay_at: str = "",
+    memory: TutorMemory = None,
+    slot: dict = None,
+) -> list:
     spoken = [item for item in messages if item.get("role") != "interview"]
     if roleplay_at:
         earlier = [item for item in spoken if item["created_at"] < roleplay_at]
         later = [item for item in spoken if item["created_at"] >= roleplay_at]
     else:
         earlier, later = spoken, []
+    filled = slot or {}
     items = [{"type": "message", "message": item} for item in earlier]
     if index >= _STEP_IDS.index("presentation"):
-        items.append(_video(memory, "quaderi", "presentation", PRESENTATION_TITLE))
+        items.append(
+            _video(
+                memory,
+                "quaderi",
+                "presentation",
+                PRESENTATION_TITLE,
+                (filled.get("presentation_video") or "").strip(),
+            )
+        )
     if index >= _STEP_IDS.index("course"):
-        items.append(_video(memory, "ne-pas-conclure", "course", COURSE_VIDEO_TITLE))
+        items.append(
+            _video(
+                memory,
+                "ne-pas-conclure",
+                "course",
+                COURSE_VIDEO_TITLE,
+                (filled.get("course_video") or "").strip(),
+            )
+        )
+        for key, title in (("booklet", "Livret"), ("rules", "Règles")):
+            text = (filled.get(key) or "").strip()
+            if text:
+                items.append({"type": "text", "title": title, "text": text})
     if patient and index >= _STEP_IDS.index("roleplay"):
         items.append({"type": "patient", "text": patient["text"]})
     items.extend({"type": "message", "message": item} for item in later)

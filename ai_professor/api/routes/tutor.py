@@ -11,6 +11,8 @@ from ai_professor.tutor.service import (
     history_payload,
     list_reviews,
     mark_interview,
+    module_slots_payload,
+    save_module_slot,
     set_recording_consent,
     path_payload,
     send_message,
@@ -50,6 +52,14 @@ class RecordingIn(BaseModel):
 class InterviewIn(BaseModel):
     student_id: str = Field(min_length=1, max_length=128)
     transcript: str = Field(default="", max_length=20000)
+
+
+class ModuleSlotIn(BaseModel):
+    presentation_video: str = ""
+    course_video: str = ""
+    booklet: str = ""
+    rules: str = ""
+    patient_script: str = ""
 
 
 @router.get("/ue-101/path")
@@ -116,6 +126,19 @@ async def ue101_interview(body: InterviewIn):
         return mark_interview(body.student_id, body.transcript)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Entretien invalide") from exc
+
+
+@router.get("/modules")
+async def tutor_modules():
+    return module_slots_payload()
+
+
+@router.put("/modules/{module_id}")
+async def tutor_module_slot(module_id: str, body: ModuleSlotIn):
+    try:
+        return save_module_slot(module_id, body.dict())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Module invalide") from exc
 
 
 @router.get("/admin")

@@ -53,6 +53,15 @@ def main() -> None:
         check(payable["payment_enabled"] is False, "payable step is armed")
         check("amount" not in payable and "checkout_url" not in payable, "a price or charge was invented")
 
+        early = continue_lesson("student-a", "Camille", store=store)
+        early_types = [item["type"] for item in early["timeline"]]
+        check(early_types[0] == "message" and early_types[-1] == "video", "a message jumped past the video")
+        continue_lesson("student-a", "Camille", store=store)
+        arrived = continue_lesson("student-a", "Camille", store=store)
+        check(arrived["current_step"] == "roleplay", "early messages did not reach the patient")
+        skipped = continue_lesson("student-a", "Camille", store=store)
+        check(skipped["current_step"] == "roleplay", "an old message skipped the patient")
+
         walked = continue_lesson("student-c", "Camille", store=store)
         check(walked["current_step"] == "presentation", "server did not own the next step")
         titles = [item.get("title") for item in walked["timeline"] if item["type"] == "video"]
@@ -71,8 +80,17 @@ def main() -> None:
         check(reported["current_step"] == "report", "report step missing")
         decision = decide_review("student-c", "confirm", store=store)
         check(decision["status"] == "confirmed", "confirm did not stick")
+        seen = history_payload("student-c", "Camille", store=store)
+        report = next(item for item in seen["timeline"] if item["type"] == "report")
+        check(report["label"] == "Confirmé", "the student cannot see the confirmation")
         sent_back = decide_review("student-c", "send_back", store=store)
         check(sent_back["status"] == "sent_back", "send-back did not stick")
+        returned = history_payload("student-c", "Camille", store=store)
+        check(returned["composer"] is True, "send-back left the student with no reply")
+        check(
+            next(item["label"] for item in returned["timeline"] if item["type"] == "report") == "Renvoyé",
+            "the student cannot see the send-back",
+        )
         reloaded = TutorMemory(store.path)
         again = " ".join(item["text"] for item in reloaded.list_messages("student-a"))
         check(long_text in again, "reload lost the full message")

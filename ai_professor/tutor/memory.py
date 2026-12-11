@@ -51,7 +51,7 @@ def _cosine(left: List[float], right: List[float]) -> float:
 
 
 def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return datetime.now().astimezone().isoformat(timespec="microseconds")
 
 
 def _public(record: dict) -> dict:
@@ -113,6 +113,7 @@ class TutorMemory:
         space.setdefault("lesson_step", "hello")
         space.setdefault("review", None)
         space.setdefault("display_name", "")
+        space.setdefault("markers", {})
         return space
 
     def ensure_opening(self, student_id: str, text: str, display_name: str = "") -> None:
@@ -146,7 +147,23 @@ class TutorMemory:
         with self._lock:
             space = self._student_space(student_id)
             space["lesson_step"] = step
+            markers = space.setdefault("markers", {})
+            markers.setdefault(step, _now())
             self._save()
+
+    def step_marker(self, student_id: str, step: str):
+        with self._lock:
+            space = self._student_space(student_id)
+            return (space.get("markers") or {}).get(step)
+
+    def mark_step(self, student_id: str, step: str) -> str:
+        with self._lock:
+            space = self._student_space(student_id)
+            markers = space.setdefault("markers", {})
+            if step not in markers:
+                markers[step] = _now()
+                self._save()
+            return markers[step]
 
     def review_state(self, student_id: str):
         with self._lock:

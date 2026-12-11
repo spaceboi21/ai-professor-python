@@ -56,6 +56,7 @@ def session_payload(student_id: str, display_name: str, store: TutorMemory = Non
     memory = store or get_store()
     _ensure_opening(memory, student_id, display_name)
     step = memory.lesson_step(student_id)
+    memory.mark_step(student_id, step)
     messages = memory.list_messages(student_id)
     review = memory.review_state(student_id)
     return _session(memory, student_id, step, messages, review)
@@ -86,6 +87,8 @@ def send_message(
     ]
     answer = compose_reply(display_name, text, priors, passages)
     tutor_message = memory.add_message(student_id, "tutor", answer)
+    if memory.lesson_step(student_id) == "report":
+        memory.set_review(student_id, "waiting")
     session = session_payload(student_id, display_name, memory)
     session["student_message"] = student_message
     session["tutor_message"] = tutor_message
@@ -97,10 +100,8 @@ def continue_lesson(student_id: str, display_name: str, store: TutorMemory = Non
     _ensure_opening(memory, student_id, display_name)
     current = memory.lesson_step(student_id)
     index = _STEP_IDS.index(current) if current in _STEP_IDS else 0
-    if current == "roleplay":
-        messages = memory.list_messages(student_id)
-        if not any(item["role"] == "student" for item in messages):
-            return session_payload(student_id, display_name, memory)
+    if current == "roleplay" and not _spoke_in_roleplay(memory, student_id):
+        return session_payload(student_id, display_name, memory)
     if index >= len(_STEP_IDS) - 1:
         return session_payload(student_id, display_name, memory)
     nxt = _STEP_IDS[index + 1]
@@ -155,8 +156,11 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
     if step == "report":
         status = (review or {}).get("status") or "waiting"
         report = {"status": status, "label": _REPORT_LABELS.get(status, "En attente")}
-    student_spoke = any(item["role"] == "student" for item in messages)
-    continue_allowed = step in {"hello", "presentation", "course"} or (step == "roleplay" and student_spoke)
+    review_status = (review or {}).get("status")
+    continue_allowed = step in {"hello", "presentation", "course"} or (
+        step == "roleplay" and _spoke_in_roleplay(memory, student_id)
+    )
+    composer = step == "roleplay" or (step == "report" and review_status == "sent_back")
     return {
         "vector_space": student_space_id(student_id),
         "course_space": COURSE_SPACE,
@@ -169,10 +173,16 @@ def _session(memory: TutorMemory, student_id: str, step: str, messages: list, re
             }
             for position, item in enumerate(LESSON_STEPS)
         ],
-        "timeline": _timeline(messages, index, patient, report),
+        "timeline": _timeline(
+            messages,
+            index,
+            patient,
+            report,
+            memory.step_marker(student_id, "roleplay") or "",
+        ),
         "messages": messages,
         "continue_allowed": continue_allowed,
-        "composer": step == "roleplay",
+        "composer": composer,
         "path": path_payload(),
     }
 
@@ -185,17 +195,30 @@ def _state(current_index: int, position: int) -> str:
     return "ahead"
 
 
-def _timeline(messages: list, index: int, patient, report) -> list:
-    hello = messages[:1]
-    rest = messages[1:]
-    items = [{"type": "message", "message": item} for item in hello]
+def _spoke_in_roleplay(memory: TutorMemory, student_id: str) -> bool:
+    marker = memory.step_marker(student_id, "roleplay")
+    if not marker:
+        return False
+    return any(
+        item["role"] == "student" and item["created_at"] >= marker
+        for item in memory.list_messages(student_id)
+    )
+
+
+def _timeline(messages: list, index: int, patient, report, roleplay_at: str = "") -> list:
+    if roleplay_at:
+        earlier = [item for item in messages if item["created_at"] < roleplay_at]
+        later = [item for item in messages if item["created_at"] >= roleplay_at]
+    else:
+        earlier, later = messages, []
+    items = [{"type": "message", "message": item} for item in earlier]
     if index >= _STEP_IDS.index("presentation"):
         items.append({"type": "video", "id": "presentation", "title": PRESENTATION_TITLE})
     if index >= _STEP_IDS.index("course"):
         items.append({"type": "video", "id": "course", "title": COURSE_VIDEO_TITLE})
     if patient and index >= _STEP_IDS.index("roleplay"):
         items.append({"type": "patient", "text": patient["text"]})
-    items.extend({"type": "message", "message": item} for item in rest)
+    items.extend({"type": "message", "message": item} for item in later)
     if report and index >= _STEP_IDS.index("report"):
         items.append({"type": "report", "status": report["status"], "label": report["label"]})
     return items

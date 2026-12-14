@@ -104,10 +104,10 @@ def send_message(
     roleplay_at = memory.step_marker(student_id, "roleplay") or ""
     priors = [
         item
-        for item in memory.search(student_id, text, k=6)
+        for item in memory.list_messages(student_id)
         if item["id"] != student_message["id"]
         and (not roleplay_at or item["created_at"] >= roleplay_at)
-    ]
+    ][-6:]
     passages = [
         item
         for item in memory.search_course(text, k=3)

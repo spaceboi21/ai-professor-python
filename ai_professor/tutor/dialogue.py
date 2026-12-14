@@ -153,13 +153,15 @@ def _from_model(
                 "role": "system",
                 "content": (
                     (
-                        "You are the UE 101 tutor, Psychic development, "
-                        "at the Haute École de Psychothérapie. "
-                        "Reply in English, in short sentences. "
-                        "Use the student's stored messages and the course excerpts. "
-                        "Those excerpts are not the student's words: do not copy them. "
-                        "Do not diagnose. "
-                        "Bring the student back to the alliance: name the request before concluding."
+                        "You are the UE 101 tutor at the Haute École de Psychothérapie. "
+                        "Reply in English, in two short sentences. "
+                        "The first sentence answers the student's latest words. "
+                        "Do not greet. Do not say hello again. "
+                        "Do not ask how you can assist. "
+                        "The second sentence returns to the alliance already in the course excerpts: "
+                        "name the patient's request before concluding. "
+                        "Do not copy those excerpts. Do not add course facts that are not in them. "
+                        "Do not diagnose."
                         + (
                             " The previous reply copied an excerpt: answer with no quotation from the course."
                             if forbid_copy
@@ -168,15 +170,15 @@ def _from_model(
                     )
                     if _language(language) == "en"
                     else (
-                        "Tu es le tuteur de l'UE 101, Développement psychique, "
-                        "à la Haute École de Psychothérapie. "
-                        "Tu vouvoies, en français, en phrases courtes. "
-                        "Tu t'appuies sur les messages déjà gardés de cet étudiant "
-                        "et sur les extraits de cours. "
-                        "Ces extraits ne sont pas des paroles de l'étudiant : "
-                        "ne les recopie pas. "
-                        "Ne pose pas de diagnostic. "
-                        "Ramène à l'alliance : nommer la demande avant de conclure."
+                        "Tu es le tuteur de l'UE 101 à la Haute École de Psychothérapie. "
+                        "Réponds en français, en deux phrases courtes, au vouvoiement. "
+                        "La première phrase répond aux derniers mots de l'étudiant. "
+                        "Ne salue pas. Ne redis pas bonjour. "
+                        "Ne demande pas comment tu peux aider. "
+                        "La seconde phrase revient à l'alliance déjà dans les extraits : "
+                        "nommer la demande du patient avant de conclure. "
+                        "Ne recopie pas ces extraits. N'ajoute pas de fait de cours qui n'y est pas. "
+                        "Ne pose pas de diagnostic."
                         + (
                             " Le message précédent recopiait un extrait : réponds sans aucune citation du cours."
                             if forbid_copy
@@ -188,12 +190,23 @@ def _from_model(
             {
                 "role": "user",
                 "content": (
-                    f"Étudiant: {name}\n\n"
-                    "Mémoire (messages entiers) :\n"
-                    + ("\n".join(memory_lines) or "(aucun message antérieur)")
-                    + "\n\nCours, tenu à part :\n"
-                    + ("\n".join(course_lines) or "(aucun extrait)")
-                    + f"\n\nMessage à répondre :\n{user_text}"
+                    (
+                        f"Student: {name}\n\n"
+                        "Stored conversation:\n"
+                        + ("\n".join(memory_lines) or "(none yet)")
+                        + "\n\nCourse excerpts, kept apart:\n"
+                        + ("\n".join(course_lines) or "(none)")
+                        + f"\n\nAnswer this sentence:\n{user_text}"
+                    )
+                    if _language(language) == "en"
+                    else (
+                        f"Étudiant: {name}\n\n"
+                        "Conversation déjà gardée :\n"
+                        + ("\n".join(memory_lines) or "(aucun message antérieur)")
+                        + "\n\nExtraits de cours, tenus à part :\n"
+                        + ("\n".join(course_lines) or "(aucun extrait)")
+                        + f"\n\nRéponds à cette phrase :\n{user_text}"
+                    )
                 ),
             },
         ],

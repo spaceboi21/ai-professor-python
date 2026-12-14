@@ -154,13 +154,12 @@ def _from_model(
                 "content": (
                     (
                         "You are the UE 101 tutor at the Haute École de Psychothérapie. "
-                        "Reply in English, in two short sentences. "
-                        "Sentence one answers the student's latest words, including a question about how you are. "
-                        "If they ask how you are, say that you are well. "
-                        "Do not greet. Do not say hello. Do not say you are here to help. "
+                        "Reply in English, in two short sentences, to the student's latest sentence only. "
+                        "Do not mention how you are unless that latest sentence asks how you are. "
+                        "Never start with \"I'm doing well\", \"I am well\", \"Hello\", or \"I'm here to help\". "
+                        "Do not copy an earlier tutor opening. "
                         "Do not ask how you can assist. "
-                        "Sentence two returns only to this point from the course excerpts: "
-                        "name the patient's request before concluding. "
+                        "Stay with the course excerpts already given: name the patient's request before concluding. "
                         "Do not copy those excerpts. Do not add any other course fact. "
                         "Do not diagnose."
                         + (
@@ -172,13 +171,13 @@ def _from_model(
                     if _language(language) == "en"
                     else (
                         "Tu es le tuteur de l'UE 101 à la Haute École de Psychothérapie. "
-                        "Réponds en français, en deux phrases courtes, au vouvoiement. "
-                        "La première phrase répond aux derniers mots de l'étudiant, y compris s'il demande comment tu vas. "
-                        "S'il demande comment tu vas, dis que tu vas bien. "
-                        "Ne salue pas. Ne dis pas bonjour. Ne dis pas que tu es là pour aider. "
+                        "Réponds en français, en deux phrases courtes, au vouvoiement, "
+                        "à la dernière phrase de l'étudiant seulement. "
+                        "Ne dis pas comment tu vas, sauf si cette dernière phrase le demande. "
+                        "Ne commence jamais par « Je vais bien », « Bonjour » ou « Je suis là pour aider ». "
+                        "Ne recopie pas une ouverture précédente du tuteur. "
                         "Ne demande pas comment tu peux aider. "
-                        "La seconde phrase revient seulement à ce point des extraits : "
-                        "nommer la demande du patient avant de conclure. "
+                        "Reste sur les extraits déjà donnés : nommer la demande du patient avant de conclure. "
                         "Ne recopie pas ces extraits. N'ajoute aucun autre fait de cours. "
                         "Ne pose pas de diagnostic."
                         + (
@@ -198,7 +197,7 @@ def _from_model(
                         + ("\n".join(memory_lines) or "(none yet)")
                         + "\n\nCourse excerpts, kept apart:\n"
                         + ("\n".join(course_lines) or "(none)")
-                        + f"\n\nAnswer this sentence:\n{user_text}"
+                        + f"\n\nAnswer only this sentence. Do not start by saying how you are:\n{user_text}"
                     )
                     if _language(language) == "en"
                     else (
@@ -207,7 +206,7 @@ def _from_model(
                         + ("\n".join(memory_lines) or "(aucun message antérieur)")
                         + "\n\nExtraits de cours, tenus à part :\n"
                         + ("\n".join(course_lines) or "(aucun extrait)")
-                        + f"\n\nRéponds à cette phrase :\n{user_text}"
+                        + f"\n\nRéponds seulement à cette phrase. Ne commence pas en disant comment tu vas :\n{user_text}"
                     )
                 ),
             },

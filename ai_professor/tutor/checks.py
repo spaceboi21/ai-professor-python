@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ai_professor.tutor.course_ue101 import COURSE_PASSAGES, COURSE_SPACE
 from ai_professor.tutor.memory import TutorMemory, embed
+from ai_professor.tutor import dialogue
 from ai_professor.tutor.service import (
     admin_payload,
     continue_lesson,
@@ -183,6 +184,24 @@ def main() -> None:
             cosine(alliance, course_vector) > cosine(unrelated, course_vector),
             "vector space did not rank the course wording",
         )
+
+    os.environ.pop("OPENAI_API_KEY", None)
+    quiet = dialogue.compose_reply("Camille", "Je peux écouter d'abord.", [], [])
+    check("Là, vous dites" in quiet, "the no-key path left the fallback")
+    os.environ["OPENAI_API_KEY"] = "sk-test-not-a-real-key"
+    original = dialogue._from_model
+
+    def model_reply(*_args, **_kwargs):
+        return "Restez sur ce qu'il vient chercher, avant de conclure."
+
+    dialogue._from_model = model_reply
+    try:
+        spoken = dialogue.compose_reply("Camille", "Je peux écouter d'abord.", [], [])
+    finally:
+        dialogue._from_model = original
+        os.environ.pop("OPENAI_API_KEY", None)
+    check("Là, vous dites" not in spoken, "a configured key still used the fallback")
+    check(spoken.startswith("Restez"), "the model reply was replaced")
     print("ue-101 memory checks passed")
 
 

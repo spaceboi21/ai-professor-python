@@ -31,6 +31,10 @@ async def health():
 
 
 def main() -> None:
+    from dotenv import load_dotenv
+    from pathlib import Path
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     import uvicorn
 
     host = os.getenv("API_HOST", "127.0.0.1")

@@ -20,20 +20,37 @@ def opening_text(display_name: str) -> str:
     return f"{hello} En UE 101, la notion d’alliance est encore fragile."
 
 
+def _has_key() -> bool:
+    key = os.getenv("OPENAI_API_KEY", "").strip()
+    return bool(key) and not key.startswith("your-")
+
+
 def compose_reply(
     display_name: str,
     user_text: str,
     priors: list,
     passages: list,
 ) -> str:
-    answer = _from_model(display_name, user_text, priors, passages)
-    if not answer or _embeds_course(answer):
+    # The stored-message fallback is only for a machine with no key.
+    if not _has_key():
         answer = fallback_reply(user_text, priors, passages)
-    if _embeds_course(answer):
-        answer = (
-            "Je garde votre message. "
-            "En UE 101, nommez la demande du patient avant de conclure."
+        if _embeds_course(answer):
+            answer = (
+                "Je garde votre message. "
+                "En UE 101, nommez la demande du patient avant de conclure."
+            )
+        return answer
+    answer = _from_model(display_name, user_text, priors, passages)
+    if answer and _embeds_course(answer):
+        answer = _from_model(
+            display_name,
+            user_text,
+            priors,
+            passages,
+            forbid_copy=True,
         )
+    if not answer or _embeds_course(answer):
+        raise RuntimeError("model")
     return answer
 
 
@@ -77,7 +94,13 @@ def _embeds_course(answer: str) -> bool:
     return False
 
 
-def _from_model(display_name: str, user_text: str, priors: list, passages: list) -> str:
+def _from_model(
+    display_name: str,
+    user_text: str,
+    priors: list,
+    passages: list,
+    forbid_copy: bool = False,
+) -> str:
     key = os.getenv("OPENAI_API_KEY", "").strip()
     if not key or key.startswith("your-"):
         return ""
@@ -105,6 +128,11 @@ def _from_model(display_name: str, user_text: str, priors: list, passages: list)
                     "ne les recopie pas. "
                     "Ne pose pas de diagnostic. "
                     "Ramène à l'alliance : nommer la demande avant de conclure."
+                    + (
+                        " Le message précédent recopiait un extrait : réponds sans aucune citation du cours."
+                        if forbid_copy
+                        else ""
+                    )
                 ),
             },
             {

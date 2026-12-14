@@ -89,6 +89,8 @@ async def ue101_send(body: TutorMessageIn):
         return send_message(body.student_id, body.display_name, body.text)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Message invalide") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail="Le tuteur ne répond pas.") from exc
 
 
 @router.post("/ue-101/continue")

@@ -14,8 +14,15 @@ import urllib.request
 from ai_professor.tutor.course_ue101 import COURSE_PASSAGES
 
 
-def opening_text(display_name: str) -> str:
+def _language(language: str) -> str:
+    return "en" if (language or "").lower().startswith("en") else "fr"
+
+
+def opening_text(display_name: str, language: str = "fr") -> str:
     name = " ".join((display_name or "").split())
+    if _language(language) == "en":
+        hello = f"Hello {name}." if name else "Hello."
+        return f"{hello} In UE 101, the therapeutic alliance is still fragile."
     hello = f"Bonjour {name}." if name else "Bonjour."
     return f"{hello} En UE 101, la notion d’alliance est encore fragile."
 
@@ -30,17 +37,21 @@ def compose_reply(
     user_text: str,
     priors: list,
     passages: list,
+    language: str = "fr",
 ) -> str:
     # The stored-message fallback is only for a machine with no key.
     if not _has_key():
-        answer = fallback_reply(user_text, priors, passages)
+        answer = fallback_reply(user_text, priors, passages, language)
         if _embeds_course(answer):
             answer = (
-                "Je garde votre message. "
+                "I am keeping your message. "
+                "In UE 101, name the patient's request before you conclude."
+                if _language(language) == "en"
+                else "Je garde votre message. "
                 "En UE 101, nommez la demande du patient avant de conclure."
             )
         return answer
-    answer = _from_model(display_name, user_text, priors, passages)
+    answer = _from_model(display_name, user_text, priors, passages, language=language)
     if answer and _embeds_course(answer):
         answer = _from_model(
             display_name,
@@ -48,16 +59,24 @@ def compose_reply(
             priors,
             passages,
             forbid_copy=True,
+            language=language,
         )
     if not answer or _embeds_course(answer):
         raise RuntimeError("model")
     return answer
 
 
-def fallback_reply(user_text: str, priors: list, passages: list) -> str:
+def fallback_reply(user_text: str, priors: list, passages: list, language: str = "fr") -> str:
     prior = next((item for item in priors if item.get("role") == "student"), None)
-    focus = _focus(passages[0]["id"] if passages else "")
+    focus = _focus(passages[0]["id"] if passages else "", language)
     parts = []
+    if _language(language) == "en":
+        if prior:
+            parts.append(f"I am keeping what you wrote: “{_quote(prior['text'])}”.")
+        parts.append(f"Now you say: “{_quote(user_text)}”.")
+        parts.append(focus)
+        parts.append("What is he coming for, in his own words?")
+        return " ".join(parts)
     if prior:
         parts.append(f"Je garde ce que vous aviez écrit : « {_quote(prior['text'])} ».")
     parts.append(f"Là, vous dites : « {_quote(user_text)} ».")
@@ -66,17 +85,30 @@ def fallback_reply(user_text: str, priors: list, passages: list) -> str:
     return " ".join(parts)
 
 
-def _focus(passage_id: str) -> str:
+def _focus(passage_id: str, language: str = "fr") -> str:
+    english = _language(language) == "en"
     if passage_id == "processus":
+        if english:
+            return (
+                "Mistrust protects a bond that is still fragile. "
+                "Stay with what he fears, without reassuring him too quickly."
+            )
         return (
             "La méfiance protège un lien encore fragile. "
             "Restez sur ce qu’il craint, sans le rassurer trop vite."
         )
     if passage_id == "quaderi":
+        if english:
+            return (
+                "The course reads the psyche in the relationship, "
+                "not in a diagnosis made at the outset."
+            )
         return (
             "Le cadre du cours lit le psychisme dans la relation, "
             "pas dans un diagnostic posé d’emblée."
         )
+    if english:
+        return "Name the patient's request before you conclude or give advice."
     return "Nommez la demande du patient avant de conclure ou de conseiller."
 
 
@@ -100,6 +132,7 @@ def _from_model(
     priors: list,
     passages: list,
     forbid_copy: bool = False,
+    language: str = "fr",
 ) -> str:
     key = os.getenv("OPENAI_API_KEY", "").strip()
     if not key or key.startswith("your-"):
@@ -119,19 +152,36 @@ def _from_model(
             {
                 "role": "system",
                 "content": (
-                    "Tu es le tuteur de l'UE 101, Développement psychique, "
-                    "à la Haute École de Psychothérapie. "
-                    "Tu vouvoies, en français, en phrases courtes. "
-                    "Tu t'appuies sur les messages déjà gardés de cet étudiant "
-                    "et sur les extraits de cours. "
-                    "Ces extraits ne sont pas des paroles de l'étudiant : "
-                    "ne les recopie pas. "
-                    "Ne pose pas de diagnostic. "
-                    "Ramène à l'alliance : nommer la demande avant de conclure."
-                    + (
-                        " Le message précédent recopiait un extrait : réponds sans aucune citation du cours."
-                        if forbid_copy
-                        else ""
+                    (
+                        "You are the UE 101 tutor, Psychic development, "
+                        "at the Haute École de Psychothérapie. "
+                        "Reply in English, in short sentences. "
+                        "Use the student's stored messages and the course excerpts. "
+                        "Those excerpts are not the student's words: do not copy them. "
+                        "Do not diagnose. "
+                        "Bring the student back to the alliance: name the request before concluding."
+                        + (
+                            " The previous reply copied an excerpt: answer with no quotation from the course."
+                            if forbid_copy
+                            else ""
+                        )
+                    )
+                    if _language(language) == "en"
+                    else (
+                        "Tu es le tuteur de l'UE 101, Développement psychique, "
+                        "à la Haute École de Psychothérapie. "
+                        "Tu vouvoies, en français, en phrases courtes. "
+                        "Tu t'appuies sur les messages déjà gardés de cet étudiant "
+                        "et sur les extraits de cours. "
+                        "Ces extraits ne sont pas des paroles de l'étudiant : "
+                        "ne les recopie pas. "
+                        "Ne pose pas de diagnostic. "
+                        "Ramène à l'alliance : nommer la demande avant de conclure."
+                        + (
+                            " Le message précédent recopiait un extrait : réponds sans aucune citation du cours."
+                            if forbid_copy
+                            else ""
+                        )
                     )
                 ),
             },

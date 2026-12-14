@@ -63,13 +63,23 @@ def path_payload(student_id: str = "", store: TutorMemory = None) -> dict:
     return {"course_id": "ue-101", "payment_enabled": enabled, "steps": steps}
 
 
-def history_payload(student_id: str, display_name: str, store: TutorMemory = None) -> dict:
-    return session_payload(student_id, display_name, store)
+def history_payload(
+    student_id: str,
+    display_name: str,
+    store: TutorMemory = None,
+    language: str = "fr",
+) -> dict:
+    return session_payload(student_id, display_name, store, language)
 
 
-def session_payload(student_id: str, display_name: str, store: TutorMemory = None) -> dict:
+def session_payload(
+    student_id: str,
+    display_name: str,
+    store: TutorMemory = None,
+    language: str = "fr",
+) -> dict:
     memory = store or get_store()
-    _ensure_opening(memory, student_id, display_name)
+    _ensure_opening(memory, student_id, display_name, language)
     step = memory.lesson_step(student_id)
     memory.mark_step(student_id, step)
     messages = memory.list_messages(student_id)
@@ -82,11 +92,12 @@ def send_message(
     display_name: str,
     text: str,
     store: TutorMemory = None,
+    language: str = "fr",
 ) -> dict:
     memory = store or get_store()
     if text is None or text.strip() == "":
         raise ValueError("text")
-    _ensure_opening(memory, student_id, display_name)
+    _ensure_opening(memory, student_id, display_name, language)
     student_message = memory.add_message(student_id, "student", text)
     if student_message["text"] != text:
         raise RuntimeError("message was not stored in full")
@@ -102,30 +113,35 @@ def send_message(
         for item in memory.search_course(text, k=3)
         if item.get("id") != "patient"
     ]
-    answer = compose_reply(display_name, text, priors, passages)
+    answer = compose_reply(display_name, text, priors, passages, language)
     tutor_message = memory.add_message(student_id, "tutor", answer)
     if memory.lesson_step(student_id) == "report":
         memory.set_review(student_id, "waiting")
-    session = session_payload(student_id, display_name, memory)
+    session = session_payload(student_id, display_name, memory, language)
     session["student_message"] = student_message
     session["tutor_message"] = tutor_message
     return session
 
 
-def continue_lesson(student_id: str, display_name: str, store: TutorMemory = None) -> dict:
+def continue_lesson(
+    student_id: str,
+    display_name: str,
+    store: TutorMemory = None,
+    language: str = "fr",
+) -> dict:
     memory = store or get_store()
-    _ensure_opening(memory, student_id, display_name)
+    _ensure_opening(memory, student_id, display_name, language)
     current = memory.lesson_step(student_id)
     index = _STEP_IDS.index(current) if current in _STEP_IDS else 0
     if current == "roleplay" and not _spoke_in_roleplay(memory, student_id):
-        return session_payload(student_id, display_name, memory)
+        return session_payload(student_id, display_name, memory, language)
     if index >= len(_STEP_IDS) - 1:
-        return session_payload(student_id, display_name, memory)
+        return session_payload(student_id, display_name, memory, language)
     nxt = _STEP_IDS[index + 1]
     memory.set_lesson_step(student_id, nxt)
     if nxt == "report" and not memory.review_state(student_id):
         memory.set_review(student_id, "waiting")
-    return session_payload(student_id, display_name, memory)
+    return session_payload(student_id, display_name, memory, language)
 
 
 def list_reviews(store: TutorMemory = None) -> dict:
@@ -260,8 +276,13 @@ def decide_review(student_id: str, decision: str, store: TutorMemory = None) -> 
     return {"student_id": student_id.strip(), "status": review["status"]}
 
 
-def _ensure_opening(memory: TutorMemory, student_id: str, display_name: str) -> None:
-    memory.ensure_opening(student_id, opening_text(display_name), display_name)
+def _ensure_opening(
+    memory: TutorMemory,
+    student_id: str,
+    display_name: str,
+    language: str = "fr",
+) -> None:
+    memory.ensure_opening(student_id, opening_text(display_name, language), display_name)
 
 
 def _session(memory: TutorMemory, student_id: str, step: str, messages: list, review) -> dict:

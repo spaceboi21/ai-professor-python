@@ -26,11 +26,13 @@ class TutorMessageIn(BaseModel):
     student_id: str = Field(min_length=1, max_length=128)
     display_name: str = Field(default="", max_length=80)
     text: str = Field(min_length=1, max_length=8000)
+    language: str = Field(default="fr", max_length=8)
 
 
 class TutorContinueIn(BaseModel):
     student_id: str = Field(min_length=1, max_length=128)
     display_name: str = Field(default="", max_length=80)
+    language: str = Field(default="fr", max_length=8)
 
 
 class TutorReviewIn(BaseModel):
@@ -68,9 +70,9 @@ async def ue101_path():
 
 
 @router.get("/ue-101/session")
-async def ue101_session(student_id: str, display_name: str = ""):
+async def ue101_session(student_id: str, display_name: str = "", language: str = "fr"):
     try:
-        return session_payload(student_id, display_name)
+        return session_payload(student_id, display_name, language=language)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Étudiant invalide") from exc
 
@@ -86,7 +88,7 @@ async def ue101_messages(student_id: str, display_name: str = ""):
 @router.post("/ue-101/messages")
 async def ue101_send(body: TutorMessageIn):
     try:
-        return send_message(body.student_id, body.display_name, body.text)
+        return send_message(body.student_id, body.display_name, body.text, language=body.language)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Message invalide") from exc
     except RuntimeError as exc:
@@ -96,7 +98,7 @@ async def ue101_send(body: TutorMessageIn):
 @router.post("/ue-101/continue")
 async def ue101_continue(body: TutorContinueIn):
     try:
-        return continue_lesson(body.student_id, body.display_name)
+        return continue_lesson(body.student_id, body.display_name, language=body.language)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Étape invalide") from exc
 
